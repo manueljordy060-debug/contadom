@@ -102,7 +102,15 @@ export const cashApi = {
   open: (data) => api.post('/cash/session', data),
   close: (id, data) => api.post(`/cash/session/${id}/close`, data),
   getMovements: (id) => api.get(`/cash/session/${id}/movements`),
-  addMovement: (id, data) => api.post(`/cash/session/${id}/movements`, data),
+};
+
+export const pettyCashApi = {
+  getActive: () => api.get('/petty-cash/fund/active'),
+  getFunds: () => api.get('/petty-cash/funds'),
+  open: (data) => api.post('/petty-cash/fund', data),
+  close: (id, data) => api.post(`/petty-cash/fund/${id}/close`, data),
+  addExpense: (id, data) => api.post(`/petty-cash/fund/${id}/expenses`, data),
+  deleteExpense: (fundId, expenseId) => api.delete(`/petty-cash/fund/${fundId}/expenses/${expenseId}`),
 };
 
 export default api;

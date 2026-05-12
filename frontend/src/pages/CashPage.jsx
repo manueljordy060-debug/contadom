@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Plus, Lock, Banknote, ArrowUpCircle, ArrowDownCircle, History, AlertTriangle, Zap } from 'lucide-react';
+import { Plus, Lock, Banknote, History, Zap } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { cashApi } from '../services/api';
 import Modal from '../components/Modal';
@@ -12,7 +12,7 @@ const METHOD_LABELS = { EFECTIVO: 'Efectivo', TRANSFERENCIA: 'Transferencia', TA
 const ORIGIN_BADGE = {
   VENTA_CONTADO: { label: 'Venta', cls: 'bg-emerald-100 text-emerald-700' },
   COBRO_CREDITO: { label: 'Cobro', cls: 'bg-blue-100 text-blue-700' },
-  MANUAL: { label: 'Manual', cls: 'bg-gray-100 text-gray-500' },
+  MANUAL: { label: 'Ajuste', cls: 'bg-gray-100 text-gray-500' },
 };
 
 export default function CashPage() {
@@ -24,7 +24,6 @@ export default function CashPage() {
 
   const [openForm, setOpenForm] = useState({ date: today(), openingBalance: '', notes: '' });
   const [closeForm, setCloseForm] = useState({ closingBalance: '', notes: '' });
-  const [movForm, setMovForm] = useState({ type: 'ENTRADA', amount: '', method: 'TRANSFERENCIA', description: '', reference: '' });
 
   useEffect(() => { loadActive(); loadHistory(); }, []);
 
@@ -69,20 +68,6 @@ export default function CashPage() {
     } finally { setSaving(false); }
   }
 
-  async function addMovement(e) {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      const { data: mov } = await cashApi.addMovement(session.id, { ...movForm, amount: parseFloat(movForm.amount) });
-      setSession((s) => ({ ...s, movements: [...(s.movements ?? []), mov] }));
-      toast.success('Movimiento registrado');
-      setModal(null);
-      setMovForm({ type: 'ENTRADA', amount: '', method: 'TRANSFERENCIA', description: '', reference: '' });
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Error al registrar movimiento');
-    } finally { setSaving(false); }
-  }
-
   const movements = session?.movements ?? [];
   const totalEntradas = movements.filter((m) => m.type === 'ENTRADA').reduce((s, m) => s + parseFloat(m.amount), 0);
   const totalSalidas = movements.filter((m) => m.type === 'SALIDA').reduce((s, m) => s + parseFloat(m.amount), 0);
@@ -94,8 +79,6 @@ export default function CashPage() {
     else acc[m.method].out += parseFloat(m.amount);
     return acc;
   }, {});
-
-  const isManualCashEntrada = movForm.type === 'ENTRADA' && movForm.method === 'EFECTIVO';
 
   if (session === undefined) return <div className="text-center py-16 text-gray-400">Cargando...</div>;
 
@@ -152,23 +135,11 @@ export default function CashPage() {
               {/* Aviso automático */}
               <div className="flex items-start gap-2 bg-blue-50 border border-blue-100 rounded-lg px-4 py-3 mb-4 text-xs text-blue-700">
                 <Zap className="w-4 h-4 mt-0.5 shrink-0 text-blue-500" />
-                <span>Las ventas al contado y los cobros de facturas a crédito se registran <strong>automáticamente</strong> en caja. Solo registra aquí depósitos, transferencias, cheques o ajustes manuales.</span>
+                <span>Todos los movimientos se registran <strong>automáticamente</strong> desde ventas al contado y cobros de facturas a crédito. Para gastos operativos, usa el módulo de <strong>Caja Chica</strong>.</span>
               </div>
 
               {/* Acciones */}
               <div className="flex gap-3 mb-5">
-                <button
-                  onClick={() => { setMovForm({ type: 'ENTRADA', amount: '', method: 'TRANSFERENCIA', description: '', reference: '' }); setModal('mov'); }}
-                  className="flex items-center gap-2 bg-green-700 hover:bg-green-800 text-white px-4 py-2 rounded-lg text-sm font-medium"
-                >
-                  <ArrowUpCircle className="w-4 h-4" /> Entrada / Ajuste
-                </button>
-                <button
-                  onClick={() => { setMovForm({ type: 'SALIDA', amount: '', method: 'EFECTIVO', description: '', reference: '' }); setModal('mov'); }}
-                  className="flex items-center gap-2 bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg text-sm font-medium"
-                >
-                  <ArrowDownCircle className="w-4 h-4" /> Salida / Gasto
-                </button>
                 <button
                   onClick={() => { setCloseForm({ closingBalance: balanceActual.toFixed(2), notes: '' }); setModal('close'); }}
                   className="flex items-center gap-2 bg-gray-700 hover:bg-gray-800 text-white px-4 py-2 rounded-lg text-sm font-medium ml-auto"
@@ -304,69 +275,6 @@ export default function CashPage() {
         </Modal>
       )}
 
-      {/* Modal: Movimiento manual */}
-      {modal === 'mov' && (
-        <Modal title={`Registrar ${movForm.type === 'ENTRADA' ? 'Entrada / Ajuste' : 'Salida / Gasto'}`} onClose={() => setModal(null)}>
-          <form onSubmit={addMovement} className="space-y-4">
-            <div className="flex gap-3">
-              {['ENTRADA', 'SALIDA'].map((t) => (
-                <button key={t} type="button"
-                  onClick={() => setMovForm((p) => ({ ...p, type: t, method: t === 'ENTRADA' ? 'TRANSFERENCIA' : 'EFECTIVO' }))}
-                  className={`flex-1 py-2 rounded-lg text-sm font-medium border transition-colors ${movForm.type === t ? (t === 'ENTRADA' ? 'bg-green-700 text-white border-green-700' : 'bg-red-600 text-white border-red-600') : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
-                  {t === 'ENTRADA' ? '↑ Entrada' : '↓ Salida'}
-                </button>
-              ))}
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Método *</label>
-              <select required className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" value={movForm.method} onChange={(e) => setMovForm((p) => ({ ...p, method: e.target.value }))}>
-                {movForm.type === 'ENTRADA' ? (
-                  <>
-                    <option value="TRANSFERENCIA">Transferencia</option>
-                    <option value="TARJETA">Tarjeta</option>
-                    <option value="CHEQUE">Cheque</option>
-                    <option value="EFECTIVO">Efectivo (ajuste manual)</option>
-                  </>
-                ) : (
-                  <>
-                    <option value="EFECTIVO">Efectivo</option>
-                    <option value="TRANSFERENCIA">Transferencia</option>
-                    <option value="TARJETA">Tarjeta</option>
-                    <option value="CHEQUE">Cheque</option>
-                  </>
-                )}
-              </select>
-            </div>
-
-            {isManualCashEntrada && (
-              <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-700">
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>Las ventas y cobros en efectivo se registran automáticamente. Usa esta opción solo para ajustes de caja (diferencias de apertura, correcciones).</span>
-              </div>
-            )}
-
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Monto (RD$) *</label>
-              <input required type="number" min="0.01" step="0.01" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" value={movForm.amount} onChange={(e) => setMovForm((p) => ({ ...p, amount: e.target.value }))} />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Descripción *</label>
-              <input required className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" value={movForm.description} onChange={(e) => setMovForm((p) => ({ ...p, description: e.target.value }))} />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Referencia</label>
-              <input className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Nº cheque, transferencia, etc." value={movForm.reference} onChange={(e) => setMovForm((p) => ({ ...p, reference: e.target.value }))} />
-            </div>
-            <div className="flex justify-end gap-3 pt-2">
-              <button type="button" onClick={() => setModal(null)} className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800">Cancelar</button>
-              <button type="submit" disabled={saving} className={`px-5 py-2 text-white rounded-lg text-sm font-medium disabled:opacity-50 ${movForm.type === 'ENTRADA' ? 'bg-green-700 hover:bg-green-800' : 'bg-orange-600 hover:bg-orange-700'}`}>
-                {saving ? 'Guardando...' : 'Registrar'}
-              </button>
-            </div>
-          </form>
-        </Modal>
-      )}
     </div>
   );
 }

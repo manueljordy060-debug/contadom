@@ -2,7 +2,7 @@ import { Link, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Upload, LogOut, FileSpreadsheet,
   Building2, Users, Package, FileText, CreditCard,
-  ClipboardList, Banknote, Receipt,
+  ClipboardList, Banknote, Receipt, PiggyBank,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -29,7 +29,10 @@ const navGroups = [
   },
   {
     label: 'Caja',
-    items: [{ to: '/caja', label: 'Cuadre de Caja', icon: Banknote }],
+    items: [
+      { to: '/caja', label: 'Cuadre de Caja', icon: Banknote },
+      { to: '/caja-chica', label: 'Caja Chica', icon: PiggyBank },
+    ],
   },
   {
     label: 'Importaciones',

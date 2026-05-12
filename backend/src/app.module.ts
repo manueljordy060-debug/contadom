@@ -13,6 +13,7 @@ import { AccountsPayableModule } from './accounts-payable/accounts-payable.modul
 import { InvoicesModule } from './invoices/invoices.module';
 import { NcfModule } from './ncf/ncf.module';
 import { CashModule } from './cash/cash.module';
+import { PettyCashModule } from './petty-cash/petty-cash.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { CashModule } from './cash/cash.module';
     InvoicesModule,
     NcfModule,
     CashModule,
+    PettyCashModule,
   ],
   providers: [
     {

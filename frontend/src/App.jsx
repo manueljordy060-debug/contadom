@@ -14,6 +14,7 @@ import NewInvoicePage from './pages/NewInvoicePage';
 import InvoiceDetailPage from './pages/InvoiceDetailPage';
 import AccountsReceivablePage from './pages/AccountsReceivablePage';
 import CashPage from './pages/CashPage';
+import PettyCashPage from './pages/PettyCashPage';
 import Layout from './components/Layout';
 
 function PrivateRoute({ children }) {
@@ -54,6 +55,7 @@ export default function App() {
 
         <Route path="/cuentas-cobrar" element={<Private><AccountsReceivablePage /></Private>} />
         <Route path="/caja" element={<Private><CashPage /></Private>} />
+        <Route path="/caja-chica" element={<Private><PettyCashPage /></Private>} />
       </Routes>
     </AuthProvider>
   );

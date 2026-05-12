@@ -23,6 +23,7 @@ model User {
   invoices        Invoice[]
   cashSessions    CashSession[]
   ncfSequences    NcfSequence[]
+  pettyCashFunds  PettyCashFund[]
 
   @@map("users")
 }
@@ -283,6 +284,46 @@ enum MovementOrigin {
   MANUAL
   VENTA_CONTADO
   COBRO_CREDITO
+}
+
+// ─── Caja Chica ─────────────────────────────────────────────────────────────
+
+model PettyCashFund {
+  id             String           @id @default(uuid())
+  name           String
+  responsible    String
+  openingBalance Decimal          @db.Decimal(12, 2)
+  currentBalance Decimal          @db.Decimal(12, 2)
+  status         PettyCashStatus  @default(ABIERTA)
+  notes          String?
+  createdAt      DateTime         @default(now())
+  closedAt       DateTime?
+
+  userId   String
+  user     User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expenses PettyCashExpense[]
+
+  @@map("petty_cash_funds")
+}
+
+enum PettyCashStatus {
+  ABIERTA
+  CERRADA
+}
+
+model PettyCashExpense {
+  id          String   @id @default(uuid())
+  date        DateTime
+  description String
+  category    String?
+  amount      Decimal  @db.Decimal(12, 2)
+  voucher     String?
+  createdAt   DateTime @default(now())
+
+  fundId String
+  fund   PettyCashFund @relation(fields: [fundId], references: [id], onDelete: Cascade)
+
+  @@map("petty_cash_expenses")
 }
 
 // ─── Secuencias NCF ─────────────────────────────────────────────────────────
