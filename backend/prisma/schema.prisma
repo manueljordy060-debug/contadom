@@ -1,0 +1,302 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String           @id @default(uuid())
+  email           String           @unique
+  password        String
+  name            String
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  uploads         Upload[]
+  suppliers       Supplier[]
+  customers       Customer[]
+  products        Product[]
+  accountsPayable AccountPayable[]
+  invoices        Invoice[]
+  cashSessions    CashSession[]
+  ncfSequences    NcfSequence[]
+
+  @@map("users")
+}
+
+model Upload {
+  id           String        @id @default(uuid())
+  filename     String
+  originalName String
+  uploadedAt   DateTime      @default(now())
+  recordCount  Int           @default(0)
+  subtotal     Decimal       @default(0) @db.Decimal(12, 2)
+  totalItbis   Decimal       @default(0) @db.Decimal(12, 2)
+  total        Decimal       @default(0) @db.Decimal(12, 2)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  transactions Transaction[]
+
+  @@map("uploads")
+}
+
+model Transaction {
+  id        String   @id @default(uuid())
+  date      DateTime
+  client    String
+  amount    Decimal  @db.Decimal(12, 2)
+  itbisRate Int      @default(18)
+  itbis     Decimal  @db.Decimal(12, 2)
+  total     Decimal  @db.Decimal(12, 2)
+  createdAt DateTime @default(now())
+
+  uploadId String
+  upload   Upload @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+
+  @@map("transactions")
+}
+
+// ─── Proveedores ────────────────────────────────────────────────────────────
+
+model Supplier {
+  id        String           @id @default(uuid())
+  name      String
+  rnc       String?
+  rncType   String?
+  phone     String?
+  email     String?
+  address   String?
+  createdAt DateTime         @default(now())
+
+  userId   String
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payables AccountPayable[]
+
+  @@map("suppliers")
+}
+
+// ─── Cuentas por Pagar ──────────────────────────────────────────────────────
+
+model AccountPayable {
+  id            String        @id @default(uuid())
+  date          DateTime
+  dueDate       DateTime
+  description   String
+  ncf           String?
+  subtotal       Decimal       @db.Decimal(12, 2)
+  subtotalExento Decimal       @default(0) @db.Decimal(12, 2)
+  itbisRate      Int           @default(18)
+  itbis          Decimal       @db.Decimal(12, 2)
+  total          Decimal       @db.Decimal(12, 2)
+  status        PayableStatus @default(PENDIENTE)
+  paymentDate   DateTime?
+  paymentMethod String?
+  createdAt     DateTime      @default(now())
+
+  supplierId String
+  supplier   Supplier @relation(fields: [supplierId], references: [id])
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("accounts_payable")
+}
+
+enum PayableStatus {
+  PENDIENTE
+  PAGADA
+  VENCIDA
+}
+
+// ─── Clientes ───────────────────────────────────────────────────────────────
+
+model Customer {
+  id        String    @id @default(uuid())
+  name      String
+  rnc       String?
+  rncType   String?
+  phone     String?
+  email     String?
+  address   String?
+  createdAt DateTime  @default(now())
+
+  userId   String
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invoices Invoice[]
+
+  @@map("customers")
+}
+
+// ─── Productos / Servicios ──────────────────────────────────────────────────
+
+model Product {
+  id          String      @id @default(uuid())
+  name        String
+  description String?
+  type        ProductType @default(SERVICE)
+  price       Decimal     @db.Decimal(12, 2)
+  itbisRate   Int         @default(18)
+  createdAt   DateTime    @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items  InvoiceItem[]
+
+  @@map("products")
+}
+
+enum ProductType {
+  PRODUCT
+  SERVICE
+}
+
+// ─── Facturas ───────────────────────────────────────────────────────────────
+
+model Invoice {
+  id            String          @id @default(uuid())
+  invoiceNumber String
+  date          DateTime
+  dueDate       DateTime?
+  ncf           String?
+  ncfType       String?
+  type          InvoiceType     @default(CONTADO)
+  status        InvoiceStatus   @default(PENDIENTE)
+  subtotal      Decimal         @db.Decimal(12, 2)
+  itbis         Decimal         @db.Decimal(12, 2)
+  total         Decimal         @db.Decimal(12, 2)
+  notes         String?
+  createdAt     DateTime        @default(now())
+
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id])
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  items    InvoiceItem[]
+  payments InvoicePayment[]
+
+  @@map("invoices")
+}
+
+enum InvoiceType {
+  CONTADO
+  CREDITO
+}
+
+enum InvoiceStatus {
+  PENDIENTE
+  PAGADA
+  VENCIDA
+  CANCELADA
+}
+
+model InvoiceItem {
+  id          String  @id @default(uuid())
+  description String
+  quantity    Decimal @db.Decimal(10, 3)
+  unitPrice   Decimal @db.Decimal(12, 2)
+  itbisRate   Int     @default(18)
+  itbis       Decimal @db.Decimal(12, 2)
+  subtotal    Decimal @db.Decimal(12, 2)
+  total       Decimal @db.Decimal(12, 2)
+
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id])
+
+  invoiceId String
+  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@map("invoice_items")
+}
+
+model InvoicePayment {
+  id     String        @id @default(uuid())
+  date   DateTime
+  amount Decimal       @db.Decimal(12, 2)
+  method PaymentMethod @default(EFECTIVO)
+  notes  String?
+
+  invoiceId String
+  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@map("invoice_payments")
+}
+
+enum PaymentMethod {
+  EFECTIVO
+  TRANSFERENCIA
+  TARJETA
+  CHEQUE
+}
+
+// ─── Cuadre de Caja ─────────────────────────────────────────────────────────
+
+model CashSession {
+  id             String       @id @default(uuid())
+  date           DateTime
+  openingBalance Decimal      @db.Decimal(12, 2)
+  closingBalance Decimal?     @db.Decimal(12, 2)
+  status         CashStatus   @default(ABIERTA)
+  notes          String?
+  createdAt      DateTime     @default(now())
+
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movements CashMovement[]
+
+  @@map("cash_sessions")
+}
+
+enum CashStatus {
+  ABIERTA
+  CERRADA
+}
+
+model CashMovement {
+  id          String         @id @default(uuid())
+  type        MovementType
+  amount      Decimal        @db.Decimal(12, 2)
+  method      PaymentMethod  @default(EFECTIVO)
+  description String
+  reference   String?
+  origin      MovementOrigin @default(MANUAL)
+  createdAt   DateTime       @default(now())
+
+  sessionId String
+  session   CashSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@map("cash_movements")
+}
+
+enum MovementType {
+  ENTRADA
+  SALIDA
+}
+
+enum MovementOrigin {
+  MANUAL
+  VENTA_CONTADO
+  COBRO_CREDITO
+}
+
+// ─── Secuencias NCF ─────────────────────────────────────────────────────────
+
+model NcfSequence {
+  id         String   @id @default(uuid())
+  ncfType    String
+  lastNumber Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([ncfType, userId])
+  @@map("ncf_sequences")
+}
